@@ -89,5 +89,5 @@ figure{grid-template-columns:120px minmax(0,1fr);gap:16px}figcaption{padding:14p
 .credito p a{display:inline;border:0;padding:0;min-height:0;text-decoration:underline;font-weight:inherit}
 @media(prefers-reduced-motion:no-preference){.js .mapa .cidade-luz{opacity:0}.js .mapa.chegou .cidade-luz{animation:surge .5s ease-out .8s both,brilha 2.400s ease-in-out 1.400s infinite}}@keyframes brilha{50%{fill:#6cc4ff}}
 @media(min-width:701px){.casa .credito,.interna .credito{padding-bottom:92px}}
-.credito{justify-content:flex-start;gap:12px}.credito img{width:32px;height:32px;object-fit:contain;filter:grayscale(1)}.credito .so-icone{border:0;padding:0;width:44px;justify-content:center}
+.parceira{display:flex;align-items:center;gap:16px;margin-right:auto}.parceira img{height:64px;width:auto;max-width:200px;object-fit:contain}.parceira strong{display:block;font:800 20px/1.2 Archivo,sans-serif;color:#fff}
 .miudo{font-size:15px;color:var(--suave)}
