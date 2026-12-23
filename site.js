@@ -3,7 +3,7 @@ document.documentElement.classList.add('js');
 const conta = document.querySelector('[data-dia]');
 if (conta) {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()), d = Math.round((Date.parse(conta.dataset.dia) - Date.parse(hoje)) / 864e5);
-  if (d < 0) { document.getElementById('evento').remove(); const t = document.querySelector('.tela a[href="#evento"]')?.closest('.tela'); if (t) { document.querySelectorAll('.passo')[[...document.querySelectorAll('.tela')].indexOf(t)]?.remove(); t.remove(); } }
+  if (d < 0) { document.getElementById('evento').remove(); const t = document.querySelector('.tela-ev'); if (t) { document.querySelectorAll('.passo')[[...document.querySelectorAll('.tela')].indexOf(t)]?.remove(); t.remove(); } }
   else conta.textContent = d > 1 ? `Faltam ${d} dias` : d === 1 ? 'É amanhã' : 'É hoje';
 }
 const ZAP = document.documentElement.dataset.zap; // só na versão sem servidor (GitHub): os formulários abrem o WhatsApp
