@@ -92,3 +92,4 @@ figure{grid-template-columns:120px minmax(0,1fr);gap:16px}figcaption{padding:14p
 .parceira{display:flex;align-items:center;gap:16px;margin-right:auto}.parceira img{height:64px;width:auto;max-width:200px;object-fit:contain}.parceira strong{display:block;font:800 20px/1.2 Archivo,sans-serif;color:#fff}
 .miudo{font-size:15px;color:var(--suave)}
 .credito.aliada,.casa .credito.aliada,.interna .credito.aliada{padding-bottom:18px}.parceira span{display:block;font-size:15px;line-height:1.45}
+.evento a.botao{background:#fff;color:var(--marinho)}.evento a.botao:hover{background:var(--prata)}
