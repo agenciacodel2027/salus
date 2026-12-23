@@ -14,13 +14,13 @@ if (barra) { // aparece depois da abertura e some no formulário
   const visto = new Map(), ver = new IntersectionObserver(es => { es.forEach(e => visto.set(e.target, e.isIntersecting)); barra.classList.toggle('sim', ![...visto.values()].some(Boolean)); });
   document.querySelectorAll('.telas, .diagnostico, .contato').forEach(e => ver.observe(e));
 }
-for (const f of document.querySelectorAll('.form')) f.addEventListener('submit', async ev => {
+for (const f of document.querySelectorAll('.form:not(.busca-ing)')) f.addEventListener('submit', async ev => {
   ev.preventDefault();
   const b = f.querySelector('button'), a = f.querySelector('.aviso'), d = Object.fromEntries(new FormData(f));
   if (ZAP) {
     const falta = !d.nome.trim() ? 'Escreva seu nome.' : !d.evento && !d.texto.trim() ? 'Escreva sua mensagem.' : '';
     if (falta) { a.className = 'aviso erro'; a.textContent = falta; return; }
-    const msg = [d.evento ? `Olá! Quero garantir minha vaga: ${document.querySelector('#evento h2').textContent}` : d.texto.trim(), `Nome: ${d.nome.trim()}`, d.empresa && `Empresa: ${d.empresa}`, d.telefone && `Telefone: ${d.telefone}`, d.email && `E-mail: ${d.email}`].filter(Boolean).join('\n');
+    const msg = [d.evento ? `Olá! Quero garantir minha vaga: ${(document.querySelector('#evento h2') || document.querySelector('.sem-sub') || document.querySelector('h1')).textContent}` : d.texto.trim(), `Nome: ${d.nome.trim()}`, d.empresa && `Empresa: ${d.empresa}`, d.telefone && `Telefone: ${d.telefone}`, d.email && `E-mail: ${d.email}`].filter(Boolean).join('\n');
     window.open(`${ZAP}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     a.className = 'aviso ok'; a.textContent = 'O WhatsApp abriu com a sua mensagem pronta. Toque em enviar por lá.'; return;
   }
