@@ -367,7 +367,7 @@ module.exports = { recibo, temRecibo, extenso, agenda, evento, chamada, comprar,
     if (rota === '/api/ingressos/entrada') return await pedir('entrada', { ...porta(), ...corpo });
     throw new Error('Algo deu errado. Tente de novo.');
   } };
-  const carregar = () => document.body.append(Object.assign(document.createElement('script'), { src: './ingressos.js' }));
+  const carregar = () => document.body.append(Object.assign(document.createElement('script'), { src: './ingressos.js?v=c9f392c6b5' }));
   const html = v => String(typeof v === 'string' ? v : v.s).replace(/(href|src)="\/(?!\/)/g, '$1="./');
   function mostrar(corpo, r) { alvo.innerHTML = html(h`${r?.teste && h`<p class="modo-teste">Modo de teste: nenhum pagamento é de verdade.</p>`}${corpo}`); carregar(); }
   const recado = (titulo, texto, botao) => mostrar(h`<section class="faixa bloco pedido"><h1>${titulo}</h1><p>${texto}</p><p>${botao || h`<a class="botao" href="/index.html">Voltar ao início</a>`}</p></section>`);
