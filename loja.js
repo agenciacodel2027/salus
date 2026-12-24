@@ -124,6 +124,7 @@ const apoioEv = ev => ev.apoio && h`<p class="apoio apoio-ev">${ev.apoioLogo && 
 // Ingresso com preço e quantidade do lote: capa, seção do evento e topo da página do evento. O site.js atualiza com o que resta de verdade.
 const irComprar = id => estatico() ? `/comprar.html?evento=${id}` : `/evento/${id}/comprar`;
 const precoEv = ev => { const l = require('./ingressos').lotes(ev).filter(x => !x.motivo).map(x => x.preco); return l.length ? Math.min(...l) : 0; };
+const filmeEv = ev => ev.filme && h`<video class="filme" controls playsinline preload="none" width="1920" height="1080" poster="${ev.filmeCapa}" src="${ev.filme}" aria-label="Vídeo do seminário: ${ev.titulo}"></video>`;
 function bilheteOferta(ev, preco) {
   const c = preco % 100;
   return h`<div class="bil" data-lote-de="${ev.id}"><div class="bil-e"><span class="bil-lote">${ev.lote || 'Ingresso'}</span>${preco > 0 && h`<p class="bil-preco"><small>R$</small>${Math.floor(preco / 100)}${c > 0 && `,${String(c).padStart(2, '0')}`}</p>`}<p class="bil-dia"><strong>${dataPt(ev.data, { day: 'numeric', month: 'long' })}, ${dataPt(ev.data, { weekday: 'long' }).split('-')[0]}${ev.hora && `, às ${ev.hora}`}</strong><span>${ev.local || 'O local será confirmado'}</span></p></div>${ev.loteQtd > 0 && h`<p class="bil-n"><span>só</span><b>${ev.loteQtd}</b><span>ingressos</span></p>`}</div>`;
@@ -179,6 +180,7 @@ ${videoId(x.video) && h`<section class="oque" id="o-que-e"><div class="faixa"><d
 <div class="guia" aria-live="polite"><noscript><p>Fale com a gente pelo <a href="#contato">formulário de contato</a>.</p></noscript></div></div><script type="application/json" id="guia-dados">${seguro(guia)}</script></section>
 ${ev && (() => { const p = precoEv(ev), vende = !!ev.vendas && p > 0, volta = linhas(ev.devolucao)[0]; return h`<section class="evento" id="evento"><div class="faixa"><div class="sobre-evento"><p class="dia"><em data-dia="${ev.data}">${faltam > 1 ? `Faltam ${faltam} dias` : faltam === 1 ? 'É amanhã' : 'É hoje'}</em> ${ev.tema}</p><h2>${ev.titulo}</h2><p>${ev.descricao}</p>${linhas(ev.topicos).length > 0 && h`<ul>${linhas(ev.topicos).map(l => h`<li>${l}</li>`)}</ul>`}${apoioEv(ev)}</div>
 <div class="ev-oferta">${bilheteOferta(ev, p)}${vende ? h`<a class="botao" data-compra href="${irComprar(ev.id)}">Comprar ingresso</a><p>Pix, crédito ou débito. ${volta}</p><p><a href="/evento/${ev.id}">Ver todos os detalhes</a></p>` : ev.inscricoes && h`<details><summary class="botao">Garantir minha vaga</summary>${formulario('e-', 'Enviar inscrição', ev.id)}</details>`}</div></div>
+${ev.filme && h`<div class="faixa ev-filme">${filmeEv(ev)}</div>`}
 ${eventos.length > 1 && h`<ul class="faixa outros">${eventos.slice(1, 5).map(o => h`<li><b>${dataPt(o.data, { day: '2-digit', month: '2-digit' })}</b> ${estatico() ? o.titulo : h`<a href="/evento/${o.id}">${o.titulo}</a>`}</li>`)}</ul>`}</section>`; })()}
 ${servicos.length > 0 && h`<section class="faixa bloco" id="servicos"><h2 class="surge">${x.servicosTitulo}</h2><div class="vitrine">${servicos.map(s => h`<a class="cartao surge" href="#contato" data-assunto="${s.titulo}">${s.foto && img(s.foto, 800)}<div><h3>${s.titulo}</h3><p>${s.texto}</p><span>Pedir informações</span></div></a>`)}</div></section>`}
 ${cursos.length > 0 && h`<section class="cursos" id="cursos"><div class="faixa"><div class="cab-cursos"><h2 class="surge">${x.cursosTitulo}</h2><p>${x.cursosTexto}</p></div>
@@ -208,12 +210,12 @@ function privacidade() {
 const naoAchou = () => base({ titulo: 'Página não encontrada', descricao: 'Página não encontrada', corpo: h`<section class="faixa bloco leitura"><h1>Esta página não existe</h1><p>O endereço pode ter mudado.</p><p><a class="botao" href="/">Voltar ao início</a></p></section>` });
 const robots = () => `User-agent: *\nDisallow: /painel\nDisallow: /api/\n${db.conteudo.empresa.dominio ? `Sitemap: ${db.conteudo.empresa.dominio}/sitemap.xml\n` : ''}`;
 const sitemap = () => { const d = esc(db.conteudo.empresa.dominio || 'http://localhost:3000'); return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${d}/</loc></url><url><loc>${d}/agenda</loc></url>${proximos().map(e => `<url><loc>${d}/evento/${esc(e.id)}</loc></url>`).join('')}<url><loc>${d}/privacidade</loc></url></urlset>`; };
-module.exports = { apoioEv, bilheteOferta, precoEv, h, cru, base, img, linhas, dataPt, videoId, ext, simbolo, formEvento, inicio, privacidade, naoAchou, robots, mapa: sitemap, proximos, hoje };
+module.exports = { filmeEv, apoioEv, bilheteOferta, precoEv, h, cru, base, img, linhas, dataPt, videoId, ext, simbolo, formEvento, inicio, privacidade, naoAchou, robots, mapa: sitemap, proximos, hoje };
 
 },
 './paginas-ingressos': (module, require) => {// Páginas públicas dos eventos: agenda, evento, compra, pedido, ingresso e certificado.
 const db = require('./dados'), ing = require('./ingressos'), pingou = require('./pingou'), qr = require('./qr');
-const { h, cru, base, img, linhas, dataPt, videoId, ext, proximos, simbolo, apoioEv, bilheteOferta, precoEv } = require('./pagina');
+const { h, cru, base, img, linhas, dataPt, videoId, ext, proximos, simbolo, apoioEv, bilheteOferta, filmeEv, precoEv } = require('./pagina');
 const real = c => c ? (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Gratuito';
 const extra = h`<link rel="stylesheet" href="/ingressos.css"><script src="/ingressos.js" defer></script>`;
 const privada = h`<meta name="robots" content="noindex">${extra}`;
@@ -256,6 +258,7 @@ function evento(ev, formulario) {
 ${ev.semana ? topoSemana(ev, botao) : h`<section class="ev-topo">${ev.foto && img(ev.foto, 2000, '', 'fetchpriority="high"')}<div class="faixa"><div>${ev.tema && h`<p class="ev-tema">${ev.tema}</p>`}<h1>${ev.titulo}</h1><p class="ev-quando">${quando(ev)}</p>${ev.local ? h`<p>${ev.local}</p>` : h`<p>O local será confirmado.</p>`}
 ${botao}</div></div></section>`}
 <div class="faixa ev-corpo"><div class="ev-texto">
+${ev.filme && h`<section><h2>Veja em 1 minuto</h2>${filmeEv(ev)}</section>`}
 ${ev.descricao && h`<section><h2>Para quem é</h2><p>${ev.descricao}</p></section>`}
 ${linhas(ev.topicos).length > 0 && h`<section><h2>${ev.semana ? 'O que a 5x2 pôs na sua mesa' : 'O que será tratado'}</h2><ul class="${ev.semana ? 'decisoes' : 'marcas'}">${linhas(ev.topicos).map((l, i) => h`<li>${ev.semana && FOTOS_5X2[i] && h`<img src="/img/5x2-${FOTOS_5X2[i]}.webp" alt="" loading="lazy" width="900" height="384">`}${ev.semana ? h`<span>${l}</span>` : l}</li>`)}</ul></section>`}
 ${v && h`<section><h2>Assista</h2><button type="button" class="tocar" data-video="${v}" aria-label="Assistir: ${ev.titulo}"><img src="https://i.ytimg.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy"><i></i></button></section>`}

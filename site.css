@@ -112,3 +112,5 @@ figure{grid-template-columns:120px minmax(0,1fr);gap:16px}figcaption{padding:14p
 @media(max-width:1000px){.evento>div:first-child{grid-template-columns:minmax(0,1fr)}.ev-oferta{max-width:560px}}
 
 .apoio-ev{display:flex;align-items:center;gap:14px;margin-top:22px}.apoio-ev img{width:60px;height:60px;border-radius:50%;flex:none}.apoio-ev a{color:inherit}
+
+.filme{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;background:#0d0b2b}.ev-filme{margin-top:clamp(32px,4vw,56px)}.ev-filme .filme{max-width:1040px;margin-inline:auto}
