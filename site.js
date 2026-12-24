@@ -106,3 +106,15 @@ if (abre) {
   document.addEventListener('click', e => { if (!e.target.closest('.topo')) mudar(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('aberto')) { mudar(false); abre.focus(); } });
 }
+
+// Ingressos do lote: mostra quantos restam de verdade e avisa quando acaba.
+const bils = [...document.querySelectorAll('[data-lote-de]')], apiLote = document.documentElement.dataset.vendas;
+if (bils.length && apiLote) fetch(apiLote + '/evento', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ evento: bils[0].dataset.loteDe }) }).then(r => r.ok ? r.json() : null).then(r => {
+  if (!r?.lotes?.length) return;
+  const l = r.lotes.find(x => !x.motivo), acabou = !l || !r.aberto;
+  for (const b of bils) {
+    const n = b.querySelector('.bil-n'); if (l) b.querySelector('.bil-lote').textContent = l.nome;
+    if (n) { const [antes, num, depois] = n.children; if (acabou) { antes.textContent = ''; num.textContent = '0'; depois.textContent = 'esgotado'; } else if (l.restam < (l.quantidade || l.restam)) { antes.textContent = l.restam === 1 ? 'resta' : 'restam'; num.textContent = l.restam; depois.textContent = l.restam === 1 ? 'ingresso' : 'ingressos'; } else num.textContent = l.restam; }
+  }
+  if (acabou) for (const a of document.querySelectorAll('[data-compra]')) { a.textContent = 'Ver detalhes'; a.href = `./${bils[0].dataset.loteDe}.html`; }
+}).catch(() => {});
