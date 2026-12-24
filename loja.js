@@ -261,7 +261,7 @@ ${ev.devolucao && h`<section><h2>Cancelamento e devolução</h2>${linhas(ev.devo
 const motivo = l => l.motivo === 'em breve' ? `Abre em ${dia(l.inicio, { day: '2-digit', month: '2-digit' })}` : l.motivo;
 /** Na página do evento: preço e botão. A compra tem página própria. */
 const chamada = (ev, ls, livre) => h`<h2>${ls.length > 1 ? 'Ingressos' : 'Ingresso'}</h2><ul class="lotes">${ls.map(l => h`<li><span><strong>${l.nome}</strong>${l.meia && h`<small>Apresente documento na entrada</small>`}${!l.motivo && l.restam <= 20 && h`<small>${l.restam === 1 ? 'Resta 1' : `Restam ${l.restam}`}</small>`}</span><b>${real(l.preco)}</b>${l.motivo && h`<em>${motivo(l)}</em>`}</li>`)}</ul>
-${livre ? h`<a class="botao ir-comprar" href="${U.comprar(ev.id)}">Comprar ingresso</a>${ls.some(l => l.preco) && h`<p class="via"><img src="/img/pingou.webp" alt="Pingou"> Pix ou cartão, pela Pingou</p>`}` : h`<p>Não há ingressos à venda neste momento.</p>`}`;
+${livre ? h`<a class="botao ir-comprar" href="${U.comprar(ev.id)}">Comprar ingresso</a>${ls.some(l => l.preco) && h`<p class="via"><img src="/img/pingou.webp" alt="Pingou"> Pix, crédito ou débito, pela Pingou</p>`}` : h`<p>Não há ingressos à venda neste momento.</p>`}`;
 const podeComprar = ev => ev.data >= ing.hoje() && ing.aberto(ev) && ing.lotes(ev).some(l => !l.motivo);
 function comprar(ev) {
   return base({ titulo: `Comprar ingresso | ${ev.titulo}`, descricao: `Ingresso para ${ev.titulo}`, caminho: `/evento/${ev.id}/comprar`, dados: privada, corpo: h`${teste()}<div class="faixa ev-corpo pg-compra"><section class="resumo-ev">${ev.foto && img(ev.foto, 1000, '', '')}<div><h1>${ev.titulo}</h1><p class="maiusc">${quando(ev)}</p><p>${onde(ev) || 'O local será confirmado'}</p><p><a href="${U.evento(ev.id)}">Ver detalhes do evento</a></p></div></section>
@@ -275,7 +275,7 @@ function compra(ev, ls, livre) {
 ${livre ? h`<noscript><p>Ligue o JavaScript do navegador para comprar, ou fale com a Salus pelo WhatsApp.</p></noscript><div class="passos" hidden><fieldset class="nomes"><legend>Quem vai participar</legend><div></div></fieldset>
 <fieldset><legend>Quem está comprando</legend>${cx('k-nome', 'Nome completo', 'nome', 'maxlength="100" autocomplete="name"')}${cx('k-email', 'E-mail', 'email', 'type="email" maxlength="160" autocomplete="email"')}${cx('k-tel', 'Telefone com DDD', 'telefone', 'type="tel" maxlength="30" autocomplete="tel"')}${pago && cx('k-doc', 'CPF ou CNPJ de quem paga', 'documento', 'inputmode="numeric" maxlength="20" autocomplete="off"')}</fieldset>
 ${temCupom && h`<fieldset class="cupom"><legend>Cupom de desconto</legend><div class="junto"><input name="cupom" aria-label="Cupom de desconto" maxlength="30" autocomplete="off"><button type="button" class="botao linha usar-cupom">Aplicar</button></div></fieldset>`}
-${pago && h`<fieldset class="formas"><legend>Como quer pagar</legend><label><input type="radio" name="forma" value="pix" checked> Pix</label><label><input type="radio" name="forma" value="cartao"> Cartão de crédito</label></fieldset>`}
+${pago && h`<fieldset class="formas"><legend>Como quer pagar</legend><label><input type="radio" name="forma" value="pix" checked> Pix</label><label><input type="radio" name="forma" value="cartao"> Cartão de crédito ou débito</label></fieldset>`}
 <p class="total" aria-live="polite"></p><label class="aceite"><input type="checkbox" name="aceite"><span>${ev.devolucao ? 'Li a regra de cancelamento e devolução e autorizo' : 'Autorizo'} o uso destes dados para a compra e a entrada no evento. <a href="/privacidade" target="_blank">Como cuidamos deles</a></span></label>
 <button class="botao concluir">Continuar</button><p class="aviso" role="status"></p>${pago && h`<p class="via"><img src="/img/pingou.webp" alt="Pingou"> Pagamento pela Pingou</p>`}</div>` : h`<p>Não há ingressos à venda neste momento.</p>`}</form>`;
 }
@@ -285,7 +285,7 @@ const situacao = i => i.entrou ? h`<p class="selo-ok">Entrada registrada</p>` : 
 function pedido(p, origem) {
   const ev = ing.evento(p.evento.id) || p.evento, c = p.cobranca || {}, link = origem + U.pedido(p.chave), varios = p.ingressos.length > 1;
   const pg = h`<section class="faixa bloco pedido" data-chave="${p.chave}" data-status="${p.status}"><h1>${STATUS[p.status]}</h1><p class="maiusc"><strong>${ev.titulo}</strong></p><p class="maiusc">${quando(ev)}${ev.local && `, ${ev.local}`}.</p>
-${p.status === 'aguardando' && h`<div class="pagar"><p class="valor">${real(p.total)}</p>${p.forma === 'cartao' ? (c.link ? h`<p>Abra a página segura do cartão, pague e volte aqui. Seu ingresso aparece sozinho.</p>${ext(c.link, 'Pagar com cartão', 'botao')}` : h`<p>Preparando o pagamento. A página atualiza sozinha.</p>`)
+${p.status === 'aguardando' && h`<div class="pagar"><p class="valor">${real(p.total)}</p>${p.forma === 'cartao' ? (c.link ? h`<p>Abra a página segura, escolha crédito ou débito, pague e volte aqui. Seu ingresso aparece sozinho.</p>${ext(c.link, 'Pagar com cartão', 'botao')}` : h`<p>Preparando o pagamento. A página atualiza sozinha.</p>`)
     : c.pix ? h`${c.qr && h`<img class="pix" src="data:image/png;base64,${c.qr}" alt="Código QR do Pix">`}<div><p>Abra o aplicativo do seu banco, escolha Pix e leia o código, ou copie e cole:</p><textarea id="pix" readonly rows="4" aria-label="Código do Pix">${c.pix}</textarea><button type="button" class="botao" data-copiar="pix">Copiar o código do Pix</button></div>` : h`<p>Preparando o Pix. A página atualiza sozinha.</p>`}
 <p class="prazo">A vaga fica guardada até ${new Date(p.vence).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}. Assim que o pagamento cair, o ingresso aparece nesta página.</p>${pingou.teste() && h`<button type="button" class="botao linha simular">Simular pagamento (teste)</button>`}<p class="aviso" role="status"></p></div>`}
 ${['expirado', 'cancelado'].includes(p.status) && h`<p>${p.total ? 'Se você já pagou, espere alguns minutos e atualize a página. Se não apareceu, fale com a Salus.' : ''}</p><p><a class="botao" href="${U.evento(p.evento.id)}">Voltar ao evento</a></p>`}
@@ -293,7 +293,7 @@ ${p.status === 'pago' && h`<div class="acoes nao-imprime"><a class="botao" href=
   return base({ titulo: `Pedido | ${db.conteudo.empresa.nome}`, descricao: 'Seu pedido', dados: privada, corpo: h`${teste()}${pg}` });
 }
 const numero = p => p.id.slice(0, 8).toUpperCase();
-const FORMAS = { pix: 'Pix', cartao: 'Cartão de crédito', direto: 'Pago direto à Salus', cortesia: 'Cortesia', gratis: 'Gratuito' };
+const FORMAS = { pix: 'Pix', cartao: 'Cartão', direto: 'Pago direto à Salus', cortesia: 'Cortesia', gratis: 'Gratuito' };
 const quemSomos = () => { const e = db.conteudo.empresa; return [e.nome, e.cnpj && `CNPJ ${e.cnpj}`].filter(Boolean).join(', '); };
 /** Valor em centavos escrito por extenso, para o recibo. */
 function extenso(c) {
