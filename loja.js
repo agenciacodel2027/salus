@@ -240,7 +240,7 @@ ${evs.length ? h`<ul class="lista-ev">${evs.map(ev => { const p = menor(ev); ret
 
 // Tema da escala 5x2: a semana em sete colunas, com sábado e domingo apagados. Liga no painel, no cadastro do evento.
 const SEMANA = [['Seg', 'segunda'], ['Ter', 'terça'], ['Qua', 'quarta'], ['Qui', 'quinta'], ['Sex', 'sexta'], ['Sáb', 'sábado'], ['Dom', 'domingo']];
-const FOTOS_5X2 = ['turno', 'folha', 'contrato', 'atendimento'];
+const FOTOS_5X2 = ['turno', 'equipe', 'contrato', 'folha', 'atendimento'];
 const cadeira = cru('<svg viewBox="0 0 60 80"><path d="M12 0h36a6 6 0 0 1 6 6v34H6V6a6 6 0 0 1 6-6zM3 45h54v11H3zM8 58h8v22H8zM44 58h8v22h-8z"/></svg>');
 const cadeiras = ev => ev.semana && ev.vagas > 0 && ev.vagas <= 80 && h`<div class="cadeiras" aria-hidden="true">${Array.from({ length: ev.vagas }, () => cadeira)}</div><p class="cad-txt">São ${ev.vagas} cadeiras. Uma pode ser sua.</p>`;
 const frase = t => { const i = t.indexOf('. '); return i > 0 ? h`<span>${t.slice(0, i + 1)}</span> <span>${t.slice(i + 2)}</span>` : t; };
@@ -260,7 +260,7 @@ ${botao}</div></div></section>`}
 <div class="faixa ev-corpo"><div class="ev-texto">
 ${ev.filme && h`<section><h2>Veja em 1 minuto</h2>${filmeEv(ev)}</section>`}
 ${ev.descricao && h`<section><h2>Para quem é</h2><p>${ev.descricao}</p></section>`}
-${linhas(ev.topicos).length > 0 && h`<section><h2>${ev.semana ? 'O que a 5x2 pôs na sua mesa' : 'O que será tratado'}</h2><ul class="${ev.semana ? 'decisoes' : 'marcas'}">${linhas(ev.topicos).map((l, i) => h`<li>${ev.semana && FOTOS_5X2[i] && h`<img src="/img/5x2-${FOTOS_5X2[i]}.webp" alt="" loading="lazy" width="900" height="384">`}${ev.semana ? h`<span>${l}</span>` : l}</li>`)}</ul></section>`}
+${linhas(ev.topicos).length > 0 && h`<section><h2>O que será tratado</h2><ul class="${ev.semana ? 'decisoes' : 'marcas'}">${linhas(ev.topicos).map((l, i) => h`<li>${ev.semana && FOTOS_5X2[i] && h`<img src="/img/5x2-${FOTOS_5X2[i]}.webp" alt="" loading="lazy" width="900" height="384">`}${ev.semana ? h`<span>${l}</span>` : l}</li>`)}</ul>${ev.aviso && h`<p>${ev.aviso}</p>`}</section>`}
 ${v && h`<section><h2>Assista</h2><button type="button" class="tocar" data-video="${v}" aria-label="Assistir: ${ev.titulo}"><img src="https://i.ytimg.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy"><i></i></button></section>`}
 ${linhas(ev.programacao).length > 0 && h`<section><h2>Programação</h2><ul class="prog">${linhas(ev.programacao).map(l => { const m = /^(\d{1,2}[h:]\d{0,2})\s*[-–]?\s*(.+)$/.exec(l); return m ? h`<li><b>${m[1]}</b><span>${m[2]}</span></li>` : h`<li><b></b><span>${l}</span></li>`; })}</ul></section>`}
 ${linhas(ev.palestrantes).length > 0 && h`<section><h2>Quem fala</h2><ul class="quem">${linhas(ev.palestrantes).map(l => { const [n, ...c] = l.split(','); return h`<li><strong>${n}</strong>${c.length > 0 && h`<span>${c.join(',').trim()}</span>`}</li>`; })}</ul></section>`}
