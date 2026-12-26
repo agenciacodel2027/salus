@@ -22,7 +22,7 @@ const num = (n, r) => el('div', {}, el('b', {}, String(n)), r);
 
 TELAS.vendas = () => {
   const sel = escolherEvento(desenhar); if (!evAtual) return semEvento('Vendas de ingressos');
-  const ev = D.conteudo.eventos.find(e => e.id === evAtual), ps = D.pedidos.filter(p => p.evento.id === evAtual), pagos = ps.filter(p => p.status === 'pago'), n = l => l.reduce((s, p) => s + p.ingressos.length, 0);
+  const ev = D.conteudo.eventos.find(e => e.id === evAtual), ps = D.pedidos.filter(p => p.evento.id === evAtual && (p.aviso !== 'teste' || p.status === 'pago')), pagos = ps.filter(p => p.status === 'pago'), n = l => l.reduce((s, p) => s + p.ingressos.length, 0);
   const corpo = el('div'), busca = el('input', { type: 'search', placeholder: 'Nome, telefone ou código', 'aria-label': 'Procurar', oninput: () => mostrar() }), filtro = el('select', { 'aria-label': 'Situação', onchange: () => mostrar() }, el('option', { value: '' }, 'Todas as situações'), Object.entries(RST).map(([k, r]) => el('option', { value: k }, r)));
   const agir = (p, acao, pergunta) => tentar(async () => { if (pergunta && !confirm(pergunta)) return; D.pedidos = await api(`ingressos/pedido/${p.id}/${acao}`, 'POST', {}); desenhar(); avisar(RST[D.pedidos.find(x => x.id === p.id).status]); });
   function mostrar() {
