@@ -24,6 +24,14 @@ TELAS.vendas = () => {
   const sel = escolherEvento(desenhar); if (!evAtual) return semEvento('Vendas de ingressos');
   const ev = D.conteudo.eventos.find(e => e.id === evAtual), ps = D.pedidos.filter(p => p.evento.id === evAtual && (p.aviso !== 'teste' || p.status === 'pago')), pagos = ps.filter(p => p.status === 'pago'), n = l => l.reduce((s, p) => s + p.ingressos.length, 0);
   const corpo = el('div'), busca = el('input', { type: 'search', placeholder: 'Nome, telefone ou código', 'aria-label': 'Procurar', oninput: () => mostrar() }), filtro = el('select', { 'aria-label': 'Situação', onchange: () => mostrar() }, el('option', { value: '' }, 'Todas as situações'), Object.entries(RST).map(([k, r]) => el('option', { value: k }, r)));
+  const semTaxa = p => tentar(async () => {
+    const rota = `ingressos/pedido/${p.id}/devolver`; let r = await api(rota, 'POST', { sem_taxa: true, so_ver: true });
+    if (!Array.isArray(r)) {
+      if (!confirm(`${p.comprador.nome} pagou ${real(p.total)}. Voltam ${real(r.devolver)}, já sem a taxa.\n\nO dinheiro sai da conta e o ingresso deixa de valer. Não dá para desfazer.\n\nNos primeiros 7 dias, o cliente tem direito ao valor inteiro: use só se ele concordou com o desconto.`)) return;
+      r = await api(rota, 'POST', { sem_taxa: true, confirmado: r.devolver });
+    }
+    D.pedidos = r; desenhar(); avisar(RST[D.pedidos.find(x => x.id === p.id).status]);
+  });
   const agir = (p, acao, pergunta) => tentar(async () => { if (pergunta && !confirm(pergunta)) return; D.pedidos = await api(`ingressos/pedido/${p.id}/${acao}`, 'POST', {}); desenhar(); avisar(RST[D.pedidos.find(x => x.id === p.id).status]); });
   function mostrar() {
     const q = busca.value.toLowerCase().trim(), l = ps.filter(p => (!filtro.value || p.status === filtro.value) && (!q || [p.comprador.nome, p.comprador.telefone, p.comprador.email, ...p.ingressos.flatMap(i => [i.nome, i.codigo])].join(' ').toLowerCase().includes(q)));
@@ -33,7 +41,8 @@ TELAS.vendas = () => {
         el('div', { className: 'acoes' }, el('a', { className: 'bt', href: linkDe('pedido', p.chave), target: '_blank' }, p.status === 'pago' ? 'Abrir ingresso' : 'Abrir pedido'), p.status === 'pago' && p.total > 0 && el('a', { className: 'bt', href: linkDe('recibo', p.chave), target: '_blank' }, 'Abrir recibo'), z && el('a', { className: 'bt', href: z, target: '_blank', rel: 'noopener' }, 'Mandar no WhatsApp'),
           online && ['aguardando', 'expirado', 'cancelado', 'devolvendo'].includes(p.status) && el('button', { onclick: agir(p, 'conferir') }, 'Conferir pagamento'),
           (p.status === 'aguardando' || (p.status === 'pago' && !online)) && el('button', { className: 'x', onclick: agir(p, 'cancelar', `Cancelar o pedido de ${p.comprador.nome}? O ingresso deixa de valer.`) }, 'Cancelar'),
-          online && p.status === 'pago' && el('button', { className: 'x', onclick: agir(p, 'devolver', `Devolver ${real(p.total)} para ${p.comprador.nome}? O dinheiro sai da conta e o ingresso deixa de valer. Não dá para desfazer.`) }, 'Devolver'))); }) : [el('p', {}, 'Nenhum pedido aqui.')]));
+          online && p.status === 'pago' && el('button', { className: 'x', onclick: agir(p, 'devolver', `Devolver ${real(p.total)} para ${p.comprador.nome}? O dinheiro sai da conta e o ingresso deixa de valer. Não dá para desfazer.`) }, 'Devolver'),
+          online && D.pingou.nuvem && p.status === 'pago' && el('button', { className: 'x', onclick: semTaxa(p) }, 'Devolver sem a taxa'))); }) : [el('p', {}, 'Nenhum pedido aqui.')]));
   }
   mostrar();
   const ls = D.lotes[evAtual]?.lotes || [], av = { tipo: 'cortesia', lote: ls[0]?.id || '', nomes: '', telefone: '', evento: evAtual };

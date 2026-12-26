@@ -32,6 +32,15 @@ t("lotes, cortesia, entrada e senha da porta", async () => {
   ig((await ch("ingressos/entrada", "POST", { codigo: ps.ingressos[0].codigo, evento: "escala-5x2" })).ok, true); ig((await ch("ingressos/entrada", "POST", { codigo: ps.ingressos[0].codigo, evento: "escala-5x2" })).ok, false);
   r = await ch("ingressos/porta/escala-5x2", "POST", {}); ig(/^.{4}-.{4}-.{4}$/.test(r.senha), true);
 });
+t("devolver: sem a taxa mostra o valor antes; o normal devolve tudo", async () => {
+  const P = Deno.env.get("PINGOU")!, { rota: loja } = await import(P + "/functions/apps/index.ts"), { asaas } = await import(P + "/testes/simulado.ts");
+  const comprar = async () => { const r = await (await loja(new Request("http://x/apps/ingressos/salus/comprar", { method: "POST", headers: { origin: SITE }, body: JSON.stringify({ evento: "escala-5x2", itens: { ingresso: 1 }, nome: "Maria Teste", email: "m@exemplo.test", telefone: "34999990000", documento: "52998224725", participantes: ["Maria Teste"], aceite: true, forma: "pix", teste: true }) }))).json(); ig(r.ok, true, r.erro);
+    const p = Object.values(await ch("ingressos/lista")).find((x) => (x as any)?.chave === r.chave) as any, pay = [...asaas.pagamentos.values()].find((x: any) => x.externalReference.endsWith(p.id)) as any; pay.status = "RECEIVED"; pay.netValue = 77.01; await ch(`ingressos/pedido/${p.id}/conferir`, "POST", {}); return { p, pay }; };
+  const achar = (r: any, id: string) => Object.values(r).find((x) => (x as any)?.id === id) as any;
+  const a = await comprar(), rota1 = `ingressos/pedido/${a.p.id}/devolver`; let r = await ch(rota1, "POST", { sem_taxa: true, so_ver: true }); ig(r.devolver, 7701, r.erro); ig(a.pay.refunds, undefined);
+  r = await ch(rota1, "POST", { sem_taxa: true, confirmado: 7701 }); ig(achar(r, a.p.id)?.status, "devolvido", r.erro); ig(a.pay.refunds[0].value, 77.01);
+  const b = await comprar(); r = await ch(`ingressos/pedido/${b.p.id}/devolver`, "POST", {}); ig(achar(r, b.p.id)?.status, "devolvido", r.erro); ig(b.pay.status, "REFUNDED"); ig(b.pay.refunds, undefined);
+});
 t("fotos: só imagem de verdade", async () => { ig((await ch("foto", "POST", new TextEncoder().encode("<script>alert(1)</script>"))).http, 400); const r = await ch("foto", "POST", new Uint8Array([255, 216, 255, 1, 2])); ig(r.http, 200, r.erro); ig(fotos.size, 1); ig((await ch(r.foto.slice(1).replace("fotos", "foto"))).http, 200); });
 t("gestão: cria, numera, protege e não vaza para o site", async () => {
   const p = (tipo: string, id: string, b: unknown) => ch(`gestao/${tipo}/${id}`, "PUT", b); const ano = new Date().getFullYear();

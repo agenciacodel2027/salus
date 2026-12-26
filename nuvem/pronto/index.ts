@@ -466,7 +466,11 @@ async function apiIngressos(req, rota) {
   }
   if (a === "avulso") return await pedidos("avulso", await json(req));
   if (a === "entrada") { const { codigo, evento, desfazer } = await json(req); return await apps("entrada", { codigo, evento, desfazer }); }
-  if (a === "pedido" && ["conferir", "cancelar", "devolver"].includes(acao)) return await pedidos(acao, { id });
+  if (a === "pedido" && acao === "devolver") {
+    const { sem_taxa, so_ver, confirmado } = await json(req), r = await apps("devolver", sem_taxa === true ? { id, sem_taxa, so_ver, confirmado } : { id });
+    return r.pedidos || { devolver: r.devolver };
+  }
+  if (a === "pedido" && ["conferir", "cancelar"].includes(acao)) return await pedidos(acao, { id });
   throw falha(404, "Não encontrado.");
 }
 
