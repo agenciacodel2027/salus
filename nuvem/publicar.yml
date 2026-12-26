@@ -1,0 +1,37 @@
+# Refaz o site com o que foi salvo no painel (somossalus.com.br/painel). O programa fica no ramo "fonte".
+name: Publicar site
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *' # reserva, e mantém a contagem de dias em dia
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: publicar
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: site }
+      - uses: actions/checkout@v4
+        with: { ref: fonte, path: fonte }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node fonte/nuvem/buscar.js
+        env: { DADOS: '${{ github.workspace }}/dados' }
+      - run: node fonte/exportar.js --final
+        env: { DADOS: '${{ github.workspace }}/dados', SAIDA: '${{ github.workspace }}/site' }
+      - name: Enviar se mudou
+        working-directory: site
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git add -A
+          git diff --cached --quiet && { echo "Nada mudou."; exit 0; }
+          git config user.name "Painel Salus"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Site atualizado pelo painel"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
