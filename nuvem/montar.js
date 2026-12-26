@@ -6,6 +6,9 @@ const partes = `const INICIAL = ${JSON.stringify(conteudo)};
 function moduloEsquema() { const module = { exports: {} };
 ${ler('esquema.js')}
 return module.exports; }
+function moduloGestao() { const module = { exports: {} };
+${ler('gestao.js')}
+return module.exports; }
 function moduloIngressos(dados) { const module = { exports: {} }, require = (n) => n === "node:crypto" ? criptoNode : n === "./dados" ? dados : { pronta: () => true };
 ${ler('ingressos.js')}
 return module.exports; }`;

@@ -125,6 +125,52 @@ function validar(secao, corpo) {
 module.exports = { SECOES, REDES, validar };
 
 return module.exports; }
+function moduloGestao() { const module = { exports: {} };
+// Cadastros da gestão (clientes, propostas, contratos, dinheiro, projetos e agenda).
+// Só campos desta lista são guardados. Valores em centavos. Os dados ficam só no banco, nunca no site.
+const erro = m => Object.assign(new Error(m), { status: 400 });
+const T = (max = 200, rot) => ({ k: 't', max, rot }), N = (max = 1e11) => ({ k: 'n', max }), DT = rot => ({ k: 'd', rot }), H = { k: 'h' }, B = { k: 'b' }, O = (...o) => ({ k: 'o', o }), ID = rot => ({ k: 'id', rot }), L = (campos, max) => ({ k: 'l', campos, max });
+const ANEXOS = L({ id: ID('o arquivo'), nome: T(160), em: DT() }, 40);
+const NOTAS = L({ em: T(30), texto: T(3000) }, 300);
+const ITENS = L({ servico: T(160, 'o serviço'), desc: T(1000), qtd: N(9999), valor: N() }, 40);
+const PARCELAS = L({ desc: T(160), venc: DT('o vencimento da parcela'), valor: N() }, 60);
+const TIPOS = {
+  cliente: { nome: T(160, 'o nome'), tipo: O('empresa', 'prefeitura', 'camara', 'entidade', 'pessoa'), contato: T(160), cargo: T(120), telefone: T(30), telefone2: T(30), email: T(160), doc: T(30), razao: T(200), endereco: T(300), cidade: T(120), origem: T(60), obs: T(4000), anexos: ANEXOS },
+  atendimento: { clienteId: ID('o cliente'), titulo: T(200), servico: T(160), etapa: O('novo', 'conversa', 'proposta', 'fechado', 'perdido'), valor: N(), proximo: DT(), fechadoEm: DT(), notas: NOTAS },
+  proposta: { clienteId: ID('o cliente'), atendimentoId: ID(), titulo: T(200, 'o título'), data: DT(), validade: DT(), status: O('rascunho', 'enviada', 'aprovada', 'recusada'), itens: ITENS, parcelas: PARCELAS, obs: T(4000) },
+  contrato: { clienteId: ID('o cliente'), propostaId: ID(), titulo: T(200, 'o título'), data: DT(), inicio: DT(), fim: DT(), valor: N(), etapa: O('assinar', 'mandar', 'esperando', 'assinado', 'encerrado'), texto: T(60000), anexos: ANEXOS },
+  conta: { lado: O('receber', 'pagar'), clienteId: ID(), propostaId: ID(), quem: T(200), desc: T(300, 'a descrição'), categoria: T(80), venc: DT('o vencimento'), valor: N(), paga: DT(), forma: T(40), nota: T(60), semNota: B, cancelada: B, avisos: L({ etapa: T(10), em: DT() }, 60) },
+  projeto: { clienteId: ID('o cliente'), propostaId: ID(), titulo: T(200, 'o nome do projeto'), servico: T(160), status: O('andamento', 'pausado', 'concluido'), responsavel: T(120), inicio: DT(), prazo: DT(), tarefas: L({ texto: T(300), quem: T(120), prazo: DT(), feita: B }, 150), notas: NOTAS, obs: T(4000) },
+  compromisso: { titulo: T(200, 'o compromisso'), tipo: O('reuniao', 'visita', 'curso', 'evento', 'outro'), clienteId: ID(), data: DT('a data'), hora: H, local: T(200), obs: T(2000), feito: B },
+  config: { razao: T(200), fantasia: T(160), cnpj: T(30), endereco: T(300), telefone: T(40), representante: T(160), cargo: T(120), pix: T(160), banco: T(300), municipio: T(120), foro: T(160), servicos: L({ nome: T(160, 'o nome do serviço'), desc: T(1000), valor: N() }, 80), avisoAntes: T(1000), avisoDia: T(1000), avisoDepois: T(1000), modelo: T(40000), modeloRevisado: B },
+};
+const NUMERADOS = ['proposta', 'contrato', 'conta'];
+const idBom = v => typeof v === 'string' && /^[\w-]{5,80}$/.test(v);
+const dataBoa = v => /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+function campo(c, v, nome) {
+  const falta = () => { if (c.rot) throw erro(`Preencha ${c.rot}.`); };
+  if (c.k === 'b') return v === true;
+  if (c.k === 'o') { if (v == null || v === '') return c.o[0]; if (!c.o.includes(v)) throw erro('Opção inválida em ' + nome + '.'); return v; }
+  if (c.k === 'n') { if (v == null || v === '') return 0; const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > c.max) throw erro('Confira os números: há um valor inválido.'); return n; }
+  if (c.k === 'l') { if (v == null) return []; if (!Array.isArray(v) || v.length > c.max) throw erro('Lista grande demais.'); return v.map(x => objeto(c.campos, x)); }
+  if (v != null && typeof v !== 'string') throw erro('Dados inválidos.');
+  const s = (v || '').replace(/\u0000/g, '').trim(); if (!s) { falta(); return ''; }
+  if (c.k === 'd') { if (!dataBoa(s)) throw erro('Há uma data inválida.'); return s; }
+  if (c.k === 'h') { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) throw erro('Horário inválido.'); return s; }
+  if (c.k === 'id') { if (!idBom(s)) throw erro('Dados inválidos.'); return s; }
+  if (s.length > c.max) throw erro(`Texto grande demais (máximo de ${c.max} letras).`); return s;
+}
+function objeto(campos, v) { if (!v || typeof v !== 'object' || Array.isArray(v)) throw erro('Dados inválidos.'); return Object.fromEntries(Object.entries(campos).map(([n, c]) => [n, campo(c, v[n], n)])); }
+function limpar(tipo, v) {
+  if (!Object.hasOwn(TIPOS, tipo)) throw erro('Cadastro desconhecido.');
+  const r = objeto(TIPOS[tipo], v);
+  if (tipo === 'conta' && !r.valor) throw erro('Preencha o valor.');
+  if (tipo === 'conta' && r.lado === 'receber' && !r.clienteId) throw erro('Escolha o cliente.');
+  return r;
+}
+module.exports = { TIPOS, NUMERADOS, limpar, idBom };
+
+return module.exports; }
 function moduloIngressos(dados) { const module = { exports: {} }, require = (n) => n === "node:crypto" ? criptoNode : n === "./dados" ? dados : { pronta: () => true };
 // Regras de venda: lotes, cupons, pedidos, ingressos, entrada e certificados. Valores sempre em centavos.
 const cripto = require('node:crypto'), db = require('./dados'), pingou = require('./pingou');
@@ -329,13 +375,13 @@ module.exports = { TAXAS, comTaxa, evento, config, lotes, vagas, aberto, salvarL
 return module.exports; }
 const env = (n) => Deno.env.get(n) || "";
 const SITE = "https://www.somossalus.com.br", ORIGENS = [SITE, "https://somossalus.com.br"], REPO = "agenciacodel2027/salus";
-const { SECOES, validar } = moduloEsquema();
+const { SECOES, validar } = moduloEsquema(), GESTAO = moduloGestao();
 const falha = (status, msg) => Object.assign(new Error(msg), { status });
 const chaveBanco = () => { try { const n = JSON.parse(env("SUPABASE_SECRET_KEYS")).default; if (n) return n; } catch { /* sem a nova */ } return env("SUPABASE_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY"); };
 const raiz = () => env("SUPABASE_URL").replace(/\/+$/, ""), cab = () => ({ apikey: chaveBanco(), Authorization: `Bearer ${chaveBanco()}` });
 async function db(caminho, metodo = "GET", corpo) {
   const r = await fetch(`${raiz()}/rest/v1/${caminho}`, { method: metodo, headers: { ...cab(), "Content-Type": "application/json", Prefer: "return=representation" }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) });
-  const t = await r.text(); if (!r.ok) throw new Error(`banco ${r.status}`); return t ? JSON.parse(t) : [];
+  const t = await r.text(); if (!r.ok) throw Object.assign(new Error(`banco ${r.status}`), { banco: r.status }); return t ? JSON.parse(t) : [];
 }
 const rpc = (n, c) => db("rpc/" + n, "POST", c);
 const ler = async (nome) => (await db(`salus_painel?nome=eq.${encodeURIComponent(nome)}&select=*`))[0]?.valor;
@@ -365,7 +411,7 @@ async function limitar(req, nome, max, minutos, geral) {
 // ---------- conteúdo ----------
 async function conteudo() {
   const c = structuredClone(INICIAL);
-  for (const l of await db("salus_painel?select=*")) if (l.nome.startsWith("conteudo:") && Object.hasOwn(SECOES, l.nome.slice(9))) c[l.nome.slice(9)] = l.valor;
+  for (const l of await db("salus_painel?nome=like.conteudo:*&select=*")) if (Object.hasOwn(SECOES, l.nome.slice(9))) c[l.nome.slice(9)] = l.valor;
   return c;
 }
 /** Avisa o GitHub para refazer o site. Se falhar, a conferência automática do GitHub pega depois. */
@@ -424,6 +470,46 @@ async function apiIngressos(req, rota) {
   throw falha(404, "Não encontrado.");
 }
 
+// ---------- gestão: um registro por linha, só no banco ----------
+/** O banco entrega no máximo 1000 linhas por vez. */
+async function linhas(prefixo) {
+  const r = []; for (let i = 0; ; i += 1000) { const l = await db(`salus_painel?nome=like.${prefixo}:*&select=*&order=nome&limit=1000&offset=${i}`); r.push(...l); if (l.length < 1000) return r; }
+}
+const registro = (l) => { const [, tipo, id] = l.nome.split(":"); return { ...l.valor, tipoReg: tipo, id, em: l.atualizado_em }; };
+/** Reserva um número que ninguém mais usa: 001/2026, 002/2026... */
+async function numerar(tipo) {
+  const ano = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 4), pre = `numero:${tipo}:${ano}`;
+  let n = (await linhas(pre)).reduce((m, l) => Math.max(m, Number(l.nome.split(":")[3])), 0);
+  for (let i = 0; i < 20; i++) { n++; try { await db("salus_painel", "POST", { nome: `${pre}:${n}`, valor: {} }); return String(n).padStart(3, "0") + "/" + ano; } catch (e) { if (e.banco !== 409) throw e; } }
+  throw falha(409, "Não consegui numerar. Tente de novo.");
+}
+async function apiGestao(req, tipo, id) {
+  if (!Object.hasOwn(GESTAO.TIPOS, tipo) || !GESTAO.idBom(id)) throw falha(404, "Não encontrado.");
+  const nome = `gestao:${tipo}:${id}`, onde = `salus_painel?nome=eq.${encodeURIComponent(nome)}`, velho = (await db(onde + "&select=*"))[0];
+  const mudou = () => falha(409, "Outra pessoa mudou este cadastro. Feche, toque em Atualizar e tente de novo.");
+  if (req.method === "DELETE") {
+    if (!velho) return { ok: true }; if (tipo === "config") throw falha(400, "Os ajustes não podem ser apagados.");
+    const usam = (await linhas("gestao")).filter((l) => l.valor[tipo + "Id"] === id);
+    if (["cliente", "proposta"].includes(tipo) && usam.length) throw falha(409, "Este cadastro está em uso (contrato, conta, projeto ou outro). Apague ou troque o que está ligado a ele antes.");
+    await db(onde, "DELETE"); for (const a of velho.valor.anexos || []) await apagarArquivo(a.id); return { ok: true };
+  }
+  if (req.method !== "PUT") throw falha(405, "Método inválido.");
+  const { em, ...dados } = await json(req), valor = GESTAO.limpar(tipo, dados), agora = new Date().toISOString();
+  if (!velho) {
+    if (em) throw falha(409, "Este cadastro foi apagado por outra pessoa.");
+    if (GESTAO.NUMERADOS.includes(tipo) && !(tipo === "conta" && valor.lado === "pagar")) valor.numero = await numerar(tipo);
+    try { return registro((await db("salus_painel", "POST", { nome, valor, atualizado_em: agora }))[0]); } catch (e) { if (e.banco === 409) throw mudou(); throw e; }
+  }
+  if (!em || Date.parse(em) !== Date.parse(velho.atualizado_em)) throw mudou();
+  if (velho.valor.numero) valor.numero = velho.valor.numero;
+  const r = await db(`${onde}&atualizado_em=eq.${encodeURIComponent(velho.atualizado_em)}`, "PATCH", { valor, atualizado_em: agora }); if (!r.length) throw mudou();
+  const ficam = new Set((valor.anexos || []).map((a) => a.id)); for (const a of velho.valor.anexos || []) if (!ficam.has(a.id)) await apagarArquivo(a.id);
+  return registro(r[0]);
+}
+/** PDFs de clientes e contratos: gaveta fechada, só com a sessão do painel. */
+const arquivo = (id) => `${raiz()}/storage/v1/object/salus-fotos/doc-${id}.pdf`, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+async function apagarArquivo(id) { if (!UUID.test(id)) return; const r = await fetch(arquivo(id), { method: "DELETE", headers: cab() }).catch(() => null); if (!r?.ok) console.error("arquivo não apagado", r?.status); }
+
 // ---------- entrada ----------
 async function corpo(req, max) {
   if (Number(req.headers.get("content-length") || 0) > max) throw falha(413, "Arquivo grande demais.");
@@ -454,8 +540,8 @@ async function responder(req, rota) {
   if (!await logado(req)) throw falha(401, "Entre de novo para continuar.");
   if (rota === "sair" && M === "POST") { await rpc("salus_sair", { p_hash: sha(sessaoDe(req)) }); return { ok: true }; }
   if (rota === "tudo" && M === "GET") {
-    const [c, v] = await Promise.all([conteudo(), vendaAtual()]); let erroVendas = ""; const ps = await pedidos().catch((e) => { erroVendas = e.message; return []; });
-    return { esquema: SECOES, conteudo: c, mensagens: [], visitas: {}, instagram: { conectado: false, posts: [] }, lotes: v.lotes, taxas: regras([], {}).TAXAS, pedidos: ps, erroVendas, pingou: { ligada: !erroVendas, teste: false, app: "salus", url: "", nuvem: true, site: SITE } };
+    const [c, v, g] = await Promise.all([conteudo(), vendaAtual(), linhas("gestao")]); let erroVendas = ""; const ps = await pedidos().catch((e) => { erroVendas = e.message; return []; });
+    return { esquema: SECOES, conteudo: c, mensagens: [], visitas: {}, instagram: { conectado: false, posts: [] }, gestao: g.map(registro), lotes: v.lotes, taxas: regras([], {}).TAXAS, pedidos: ps, erroVendas, pingou: { ligada: !erroVendas, teste: false, app: "salus", url: "", nuvem: true, site: SITE } };
   }
   if (rota.startsWith("ingressos/")) return await apiIngressos(req, rota.slice(10));
   if (rota === "senha" && M === "POST") {
@@ -467,7 +553,13 @@ async function responder(req, rota) {
     const nome = `${crypto.randomUUID()}.${ext}`, r = await fetch(`${raiz()}/storage/v1/object/salus-fotos/${nome}`, { method: "POST", headers: { ...cab(), "Content-Type": TIPOS[ext] }, body: b });
     if (!r.ok) throw new Error(`fotos ${r.status}`); return { foto: "/fotos/" + nome };
   }
-  const [tipo, id] = rota.split("/");
+  const [tipo, id, reg] = rota.split("/");
+  if (tipo === "gestao" && !id && M === "GET") return { gestao: (await linhas("gestao")).map(registro) };
+  if (tipo === "gestao" && id) return await apiGestao(req, id, reg);
+  if (rota === "documento" && M === "POST") {
+    const b = await corpo(req, 6e6); if (new TextDecoder().decode(b.subarray(0, 5)) !== "%PDF-") throw falha(400, "Escolha um arquivo PDF.");
+    const novo = crypto.randomUUID(), r = await fetch(arquivo(novo), { method: "POST", headers: { ...cab(), "Content-Type": "application/pdf" }, body: b }); if (!r.ok) throw new Error(`arquivos ${r.status}`); return { id: novo };
+  }
   if (tipo === "conteudo" && Object.hasOwn(SECOES, id) && M === "PUT") {
     const v = validar(id, await json(req));
     if (id === "empresa" && !v.whatsapp) throw falha(400, "WhatsApp com DDD: preencha este campo. O site usa esse número nos formulários.");
@@ -486,6 +578,12 @@ export async function rota(req) {
     if (f && req.method === "GET") {
       const r = await fetch(`${raiz()}/storage/v1/object/salus-fotos/${f[1]}.${f[2]}`, { headers: cab() }); if (!r.ok) throw falha(404, "Foto não encontrada.");
       return new Response(r.body, { headers: { ...cors, "Content-Type": TIPOS[f[2]], "Cache-Control": "public, max-age=31536000, immutable" } });
+    }
+    const doc = /^documento\/([0-9a-f-]{36})$/.exec(p);
+    if (doc && req.method === "GET") {
+      if (!await logado(req)) throw falha(401, "Entre de novo para continuar."); if (!UUID.test(doc[1])) throw falha(404, "Arquivo não encontrado.");
+      const r = await fetch(arquivo(doc[1]), { headers: cab() }); if (!r.ok) throw falha(404, "Arquivo não encontrado.");
+      return new Response(r.body, { headers: { ...cors, "Content-Type": "application/pdf", "Content-Disposition": "attachment" } });
     }
     return enviar(await responder(req, p));
   } catch (e) { if (!e.status) console.error("painel-salus:", e.message); return enviar({ erro: e.status ? e.message : "Algo deu errado no servidor. Tente de novo." }, e.status || 500); }

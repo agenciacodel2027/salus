@@ -7,13 +7,13 @@ const criptoNode = cripto;
 /*PARTES*/
 const env = (n) => Deno.env.get(n) || "";
 const SITE = "https://www.somossalus.com.br", ORIGENS = [SITE, "https://somossalus.com.br"], REPO = "agenciacodel2027/salus";
-const { SECOES, validar } = moduloEsquema();
+const { SECOES, validar } = moduloEsquema(), GESTAO = moduloGestao();
 const falha = (status, msg) => Object.assign(new Error(msg), { status });
 const chaveBanco = () => { try { const n = JSON.parse(env("SUPABASE_SECRET_KEYS")).default; if (n) return n; } catch { /* sem a nova */ } return env("SUPABASE_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY"); };
 const raiz = () => env("SUPABASE_URL").replace(/\/+$/, ""), cab = () => ({ apikey: chaveBanco(), Authorization: `Bearer ${chaveBanco()}` });
 async function db(caminho, metodo = "GET", corpo) {
   const r = await fetch(`${raiz()}/rest/v1/${caminho}`, { method: metodo, headers: { ...cab(), "Content-Type": "application/json", Prefer: "return=representation" }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) });
-  const t = await r.text(); if (!r.ok) throw new Error(`banco ${r.status}`); return t ? JSON.parse(t) : [];
+  const t = await r.text(); if (!r.ok) throw Object.assign(new Error(`banco ${r.status}`), { banco: r.status }); return t ? JSON.parse(t) : [];
 }
 const rpc = (n, c) => db("rpc/" + n, "POST", c);
 const ler = async (nome) => (await db(`salus_painel?nome=eq.${encodeURIComponent(nome)}&select=*`))[0]?.valor;
@@ -43,7 +43,7 @@ async function limitar(req, nome, max, minutos, geral) {
 // ---------- conteúdo ----------
 async function conteudo() {
   const c = structuredClone(INICIAL);
-  for (const l of await db("salus_painel?select=*")) if (l.nome.startsWith("conteudo:") && Object.hasOwn(SECOES, l.nome.slice(9))) c[l.nome.slice(9)] = l.valor;
+  for (const l of await db("salus_painel?nome=like.conteudo:*&select=*")) if (Object.hasOwn(SECOES, l.nome.slice(9))) c[l.nome.slice(9)] = l.valor;
   return c;
 }
 /** Avisa o GitHub para refazer o site. Se falhar, a conferência automática do GitHub pega depois. */
@@ -102,6 +102,46 @@ async function apiIngressos(req, rota) {
   throw falha(404, "Não encontrado.");
 }
 
+// ---------- gestão: um registro por linha, só no banco ----------
+/** O banco entrega no máximo 1000 linhas por vez. */
+async function linhas(prefixo) {
+  const r = []; for (let i = 0; ; i += 1000) { const l = await db(`salus_painel?nome=like.${prefixo}:*&select=*&order=nome&limit=1000&offset=${i}`); r.push(...l); if (l.length < 1000) return r; }
+}
+const registro = (l) => { const [, tipo, id] = l.nome.split(":"); return { ...l.valor, tipoReg: tipo, id, em: l.atualizado_em }; };
+/** Reserva um número que ninguém mais usa: 001/2026, 002/2026... */
+async function numerar(tipo) {
+  const ano = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 4), pre = `numero:${tipo}:${ano}`;
+  let n = (await linhas(pre)).reduce((m, l) => Math.max(m, Number(l.nome.split(":")[3])), 0);
+  for (let i = 0; i < 20; i++) { n++; try { await db("salus_painel", "POST", { nome: `${pre}:${n}`, valor: {} }); return String(n).padStart(3, "0") + "/" + ano; } catch (e) { if (e.banco !== 409) throw e; } }
+  throw falha(409, "Não consegui numerar. Tente de novo.");
+}
+async function apiGestao(req, tipo, id) {
+  if (!Object.hasOwn(GESTAO.TIPOS, tipo) || !GESTAO.idBom(id)) throw falha(404, "Não encontrado.");
+  const nome = `gestao:${tipo}:${id}`, onde = `salus_painel?nome=eq.${encodeURIComponent(nome)}`, velho = (await db(onde + "&select=*"))[0];
+  const mudou = () => falha(409, "Outra pessoa mudou este cadastro. Feche, toque em Atualizar e tente de novo.");
+  if (req.method === "DELETE") {
+    if (!velho) return { ok: true }; if (tipo === "config") throw falha(400, "Os ajustes não podem ser apagados.");
+    const usam = (await linhas("gestao")).filter((l) => l.valor[tipo + "Id"] === id);
+    if (["cliente", "proposta"].includes(tipo) && usam.length) throw falha(409, "Este cadastro está em uso (contrato, conta, projeto ou outro). Apague ou troque o que está ligado a ele antes.");
+    await db(onde, "DELETE"); for (const a of velho.valor.anexos || []) await apagarArquivo(a.id); return { ok: true };
+  }
+  if (req.method !== "PUT") throw falha(405, "Método inválido.");
+  const { em, ...dados } = await json(req), valor = GESTAO.limpar(tipo, dados), agora = new Date().toISOString();
+  if (!velho) {
+    if (em) throw falha(409, "Este cadastro foi apagado por outra pessoa.");
+    if (GESTAO.NUMERADOS.includes(tipo) && !(tipo === "conta" && valor.lado === "pagar")) valor.numero = await numerar(tipo);
+    try { return registro((await db("salus_painel", "POST", { nome, valor, atualizado_em: agora }))[0]); } catch (e) { if (e.banco === 409) throw mudou(); throw e; }
+  }
+  if (!em || Date.parse(em) !== Date.parse(velho.atualizado_em)) throw mudou();
+  if (velho.valor.numero) valor.numero = velho.valor.numero;
+  const r = await db(`${onde}&atualizado_em=eq.${encodeURIComponent(velho.atualizado_em)}`, "PATCH", { valor, atualizado_em: agora }); if (!r.length) throw mudou();
+  const ficam = new Set((valor.anexos || []).map((a) => a.id)); for (const a of velho.valor.anexos || []) if (!ficam.has(a.id)) await apagarArquivo(a.id);
+  return registro(r[0]);
+}
+/** PDFs de clientes e contratos: gaveta fechada, só com a sessão do painel. */
+const arquivo = (id) => `${raiz()}/storage/v1/object/salus-fotos/doc-${id}.pdf`, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+async function apagarArquivo(id) { if (!UUID.test(id)) return; const r = await fetch(arquivo(id), { method: "DELETE", headers: cab() }).catch(() => null); if (!r?.ok) console.error("arquivo não apagado", r?.status); }
+
 // ---------- entrada ----------
 async function corpo(req, max) {
   if (Number(req.headers.get("content-length") || 0) > max) throw falha(413, "Arquivo grande demais.");
@@ -132,8 +172,8 @@ async function responder(req, rota) {
   if (!await logado(req)) throw falha(401, "Entre de novo para continuar.");
   if (rota === "sair" && M === "POST") { await rpc("salus_sair", { p_hash: sha(sessaoDe(req)) }); return { ok: true }; }
   if (rota === "tudo" && M === "GET") {
-    const [c, v] = await Promise.all([conteudo(), vendaAtual()]); let erroVendas = ""; const ps = await pedidos().catch((e) => { erroVendas = e.message; return []; });
-    return { esquema: SECOES, conteudo: c, mensagens: [], visitas: {}, instagram: { conectado: false, posts: [] }, lotes: v.lotes, taxas: regras([], {}).TAXAS, pedidos: ps, erroVendas, pingou: { ligada: !erroVendas, teste: false, app: "salus", url: "", nuvem: true, site: SITE } };
+    const [c, v, g] = await Promise.all([conteudo(), vendaAtual(), linhas("gestao")]); let erroVendas = ""; const ps = await pedidos().catch((e) => { erroVendas = e.message; return []; });
+    return { esquema: SECOES, conteudo: c, mensagens: [], visitas: {}, instagram: { conectado: false, posts: [] }, gestao: g.map(registro), lotes: v.lotes, taxas: regras([], {}).TAXAS, pedidos: ps, erroVendas, pingou: { ligada: !erroVendas, teste: false, app: "salus", url: "", nuvem: true, site: SITE } };
   }
   if (rota.startsWith("ingressos/")) return await apiIngressos(req, rota.slice(10));
   if (rota === "senha" && M === "POST") {
@@ -145,7 +185,13 @@ async function responder(req, rota) {
     const nome = `${crypto.randomUUID()}.${ext}`, r = await fetch(`${raiz()}/storage/v1/object/salus-fotos/${nome}`, { method: "POST", headers: { ...cab(), "Content-Type": TIPOS[ext] }, body: b });
     if (!r.ok) throw new Error(`fotos ${r.status}`); return { foto: "/fotos/" + nome };
   }
-  const [tipo, id] = rota.split("/");
+  const [tipo, id, reg] = rota.split("/");
+  if (tipo === "gestao" && !id && M === "GET") return { gestao: (await linhas("gestao")).map(registro) };
+  if (tipo === "gestao" && id) return await apiGestao(req, id, reg);
+  if (rota === "documento" && M === "POST") {
+    const b = await corpo(req, 6e6); if (new TextDecoder().decode(b.subarray(0, 5)) !== "%PDF-") throw falha(400, "Escolha um arquivo PDF.");
+    const novo = crypto.randomUUID(), r = await fetch(arquivo(novo), { method: "POST", headers: { ...cab(), "Content-Type": "application/pdf" }, body: b }); if (!r.ok) throw new Error(`arquivos ${r.status}`); return { id: novo };
+  }
   if (tipo === "conteudo" && Object.hasOwn(SECOES, id) && M === "PUT") {
     const v = validar(id, await json(req));
     if (id === "empresa" && !v.whatsapp) throw falha(400, "WhatsApp com DDD: preencha este campo. O site usa esse número nos formulários.");
@@ -164,6 +210,12 @@ export async function rota(req) {
     if (f && req.method === "GET") {
       const r = await fetch(`${raiz()}/storage/v1/object/salus-fotos/${f[1]}.${f[2]}`, { headers: cab() }); if (!r.ok) throw falha(404, "Foto não encontrada.");
       return new Response(r.body, { headers: { ...cors, "Content-Type": TIPOS[f[2]], "Cache-Control": "public, max-age=31536000, immutable" } });
+    }
+    const doc = /^documento\/([0-9a-f-]{36})$/.exec(p);
+    if (doc && req.method === "GET") {
+      if (!await logado(req)) throw falha(401, "Entre de novo para continuar."); if (!UUID.test(doc[1])) throw falha(404, "Arquivo não encontrado.");
+      const r = await fetch(arquivo(doc[1]), { headers: cab() }); if (!r.ok) throw falha(404, "Arquivo não encontrado.");
+      return new Response(r.body, { headers: { ...cors, "Content-Type": "application/pdf", "Content-Disposition": "attachment" } });
     }
     return enviar(await responder(req, p));
   } catch (e) { if (!e.status) console.error("painel-salus:", e.message); return enviar({ erro: e.status ? e.message : "Algo deu errado no servidor. Tente de novo." }, e.status || 500); }

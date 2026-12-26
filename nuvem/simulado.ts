@@ -14,8 +14,22 @@ globalThis.fetch = (async (alvo: string, init: RequestInit = {}) => {
   if (u.host === "api.github.com") { git.n++; return new Response(null, { status: 204 }); }
   if (u.host === "banco" && u.pathname.startsWith("/functions/v1/apps/")) return await apps.rota(new Request("http://x" + u.pathname.slice(13), init));
   if (u.host === "banco" && u.pathname.startsWith("/storage/")) {
-    const n = u.pathname.split("/").at(-1)!; if (init.method === "POST") { fotos.set(n, init.body as Uint8Array); return new Response("{}"); }
+    const n = u.pathname.split("/").at(-1)!; if (init.method === "DELETE") { fotos.delete(n); return new Response("{}"); } if (init.method === "POST") { fotos.set(n, init.body as Uint8Array); return new Response("{}"); }
     return fotos.has(n) ? new Response(fotos.get(n)! as BodyInit) : new Response("{}", { status: 404 });
+  }
+  if (u.host === "banco" && u.pathname.endsWith("/rest/v1/salus_painel")) { // tudo que o painel usa: like, limit, offset, DELETE e jsonb
+    const m = init.method || "GET", b = init.body ? JSON.parse(String(init.body)) : {}, q = u.searchParams, vals: unknown[] = [], cond: string[] = [];
+    const nome = q.get("nome"), em = q.get("atualizado_em");
+    if (nome?.startsWith("eq.")) cond.push(`nome = $${vals.push(nome.slice(3))}`); else if (nome?.startsWith("like.")) cond.push(`nome like $${vals.push(nome.slice(5).replaceAll("*", "%"))}`);
+    if (em) cond.push(`atualizado_em = $${vals.push(em.replace(/^eq\./, ""))}::text::timestamptz`);
+    const onde = cond.length ? " where " + cond.join(" and ") : "";
+    try {
+      const r = m === "POST" ? await pg.query("insert into public.salus_painel (nome, valor, atualizado_em) values ($1, $2::text::jsonb, coalesce($3::text::timestamptz, now())) returning *", [b.nome, JSON.stringify(b.valor), b.atualizado_em ?? null])
+        : m === "PATCH" ? await pg.query(`update public.salus_painel set valor = $${vals.push(JSON.stringify(b.valor))}::text::jsonb, atualizado_em = $${vals.push(b.atualizado_em)}::text::timestamptz${onde} returning *`, vals)
+        : m === "DELETE" ? await pg.query(`delete from public.salus_painel${onde} returning *`, vals)
+        : await pg.query(`select * from public.salus_painel${onde} order by nome limit ${Number(q.get("limit") || 1000)} offset ${Number(q.get("offset") || 0)}`, vals);
+      return new Response(JSON.stringify(r.rows));
+    } catch (e) { return new Response("{}", { status: (e as { code: string }).code === "23505" ? 409 : 500 }); }
   }
   if (u.host === "banco" && u.pathname.includes("/rpc/salus_") && init.body) { // jsonb vai como texto
     const b = JSON.parse(String(init.body)), ks = Object.keys(b), n = u.pathname.split("/").at(-1);
