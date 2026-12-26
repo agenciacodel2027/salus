@@ -35,13 +35,20 @@ function porta(configurado) {
   app.replaceChildren(el('div', { className: 'porta' }, f));
 }
 
-function ir(nova) { if (sujo && !confirm('Há alterações sem salvar. Sair mesmo assim?')) return; sujo = false; aba = nova; desenhar(); scrollTo(0, 0); }
+function ir(nova) { if (sujo && !confirm('Há alterações sem salvar. Sair mesmo assim?')) return; sujo = false; if (NUVEM) fecharGaveta(true); aba = nova; desenhar(); scrollTo(0, 0); }
+const MENU = [['', [['inicio', 'Resumo'], ['agenda', 'Agenda'], ['mensagens', 'Mensagens']]], ['Clientes', [['atendimentos', 'Atendimentos'], ['clientes', 'Clientes'], ['propostas', 'Propostas'], ['contratos', 'Contratos'], ['projetos', 'Projetos']]],
+  ['Dinheiro', [['financeiro', 'Financeiro'], ['cobranca', 'Cobrança'], ['relatorios', 'Relatórios'], ['pagamentos', 'Pagamentos (Pingou)']]], ['Eventos', [['vendas', 'Vendas de ingressos'], ['entrada', 'Entrada do evento'], ['lotes', 'Lotes e cupons'], ['eventos', 'Cadastro de eventos']]],
+  ['Site', [['site', 'O que falta'], ['capas'], ['textos'], ['servicos'], ['cursos'], ['desafios'], ['equipe'], ['trabalhos'], ['midia'], ['redes', 'Redes sociais'], ['empresa'], ['parceiras'], ['agencia']]], ['Sistema', [['arquivo', 'Arquivo'], ['ajustes', 'Ajustes'], ['senha', 'Senha']]]];
+const sair = () => tentar(async () => { if (sujo && !confirm('Há alterações sem salvar. Sair mesmo assim?')) return; sujo = false; await api('sair', 'POST', {}); sessao(''); D = null; aba = 'inicio'; porta(true); });
 function desenhar() {
-  const novas = D.mensagens.filter(m => m.status === 'nova').length;
-  const abas = [['inicio', 'Resumo'], ['mensagens', 'Mensagens'], ['vendas', 'Vendas de ingressos'], ['entrada', 'Entrada do evento'], ['lotes', 'Lotes e cupons'], ['pagamentos', 'Pagamentos (Pingou)'], ['redes', 'Redes sociais'], ...Object.entries(D.esquema).filter(([k]) => k !== 'redes').map(([k, v]) => [k, v.titulo]), ['senha', 'Senha']].filter(([k]) => !NUVEM || !['mensagens', 'pagamentos'].includes(k));
-  const nav = el('nav', { 'aria-label': 'Painel' }, abas.map(([k, r]) => el('button', { type: 'button', 'aria-current': k === aba ? 'page' : null, onclick: () => ir(k) }, r, k === 'mensagens' && novas > 0 && el('span', { className: 'n' }, String(novas)))));
-  app.replaceChildren(el('div', { className: 'tela' }, el('aside', {}, el('strong', {}, 'Salus'), nav), el('main', {}, (TELAS[aba] || (() => editor(aba)))())));
-  if (innerWidth <= 800) nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const novas = D.mensagens.filter(m => m.status === 'nova').length, cobrar = NUVEM ? aCobrar().length : 0, conta = { mensagens: novas, cobranca: cobrar };
+  const existe = ([k]) => (TELAS[k] || D.esquema[k]) && (!NUVEM || !['mensagens', 'pagamentos'].includes(k)), nome = ([k, r]) => r || D.esquema[k].titulo;
+  const grupos = MENU.map(([g, l]) => [g, l.filter(existe)]).filter(([, l]) => l.length), atual = grupos.flatMap(([, l]) => l).find(([k]) => k === aba);
+  const nav = el('nav', { 'aria-label': 'Painel', id: 'menu' }, grupos.map(([g, l]) => { const bs = l.map(it => el('button', { type: 'button', 'aria-current': it[0] === aba ? 'page' : null, onclick: () => ir(it[0]) }, nome(it), conta[it[0]] > 0 && el('span', { className: 'n' }, String(conta[it[0]]))));
+    return !g ? el('div', { className: 'grupo' }, bs) : el('details', { className: 'grupo', open: g !== 'Site' || l.some(([k]) => k === aba) }, el('summary', {}, g), bs); }));
+  const lado = el('aside', {}, el('div', { className: 'marca' }, el('img', { src: '/img/icone.svg', alt: '' }), el('strong', {}, 'Salus')), el('button', { type: 'button', className: 'abre', 'aria-expanded': 'false', 'aria-controls': 'menu', onclick: ev => { const a = lado.classList.toggle('aberto'); ev.currentTarget.setAttribute('aria-expanded', String(a)); } }, atual ? nome(atual) : 'Menu'), nav, el('div', { className: 'rodape' }, el('a', { href: '/', target: '_blank' }, 'Ver o site'), el('button', { type: 'button', onclick: sair() }, 'Sair')));
+  const rolagem = document.querySelector('aside')?.scrollTop || 0;
+  app.replaceChildren(el('div', { className: 'tela' }, lado, el('main', {}, (TELAS[aba] || (() => editor(aba)))()))); lado.scrollTop = rolagem;
 }
 const cab = (t, ...b) => el('div', { className: 'cab' }, el('h1', {}, t), ...b);
 
@@ -51,7 +58,7 @@ const TELAS = {
     const faltas = [[!e.whatsapp, 'WhatsApp da empresa, para o botão aparecer no site', 'empresa'], [!e.email, 'E-mail de contato', 'empresa'], [!NUVEM && !D.instagram.conectado, 'Autorizar o Instagram, para os posts aparecerem no site', 'redes'],
       [c.eventos.some(v => v.visivel && (!v.hora || !v.local)), 'Horário e local do próximo evento', 'eventos'], [c.equipe.some(p => !p.foto), 'Fotos da equipe', 'equipe'], [!c.agencia.instagram && !c.agencia.whatsapp && !c.agencia.site && !c.agencia.facebook, 'Links da agência no rodapé', 'agencia'], [!c.agencia.logo, 'Logo da agência no rodapé', 'agencia'], [!c.textos.video, 'Vídeo "O que é a Salus"', 'textos']].filter(f => f[0]);
     const num = (n, r) => el('div', {}, el('b', {}, String(n)), r);
-    return [cab('Resumo', el('a', { className: 'bt', href: '/', target: '_blank' }, 'Ver o site'), el('button', { onclick: tentar(async () => { await api('sair', 'POST', {}); sessao(''); porta(true); }) }, 'Sair')),
+    return [cab('Resumo', el('a', { className: 'bt', href: '/', target: '_blank' }, 'Ver o site')),
       D.erroVendas && el('p', { className: 'erro' }, 'Vendas de ingressos: ' + D.erroVendas), !NUVEM && el('div', { className: 'numeros' }, num(D.mensagens.filter(m => m.status === 'nova').length, 'mensagens novas'), num(D.mensagens.filter(m => m.tipo === 'inscricao').length, 'inscrições em eventos'), num(dias, 'aberturas do site em 30 dias')),
       el('h2', {}, faltas.length ? 'Falta preencher' : 'Tudo preenchido'), el('ul', { className: 'falta' }, faltas.map(([, t, k]) => el('li', {}, el('span', {}, t), el('button', { onclick: () => ir(k) }, 'Preencher'))))].filter(Boolean);
   },
